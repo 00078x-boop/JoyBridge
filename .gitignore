@@ -1,0 +1,26 @@
+# Lista de arquivos públicos. Novos arquivos precisam de revisão antes de entrar.
+*
+!/.gitignore
+!/README.md
+!/SOURCES.md
+!/LICENSE-VISE.txt
+!/CHANGELOG.md
+!/build.ps1
+!/assets/
+!/assets/paisagem.png
+!/src/
+!/src/bridge.cpp
+!/src/Cover.cs
+!/src/Install.cs
+!/src/Platform.cs
+!/src/Profile.cs
+!/src/Program.cs
+!/src/Session.cs
+!/src/Setup.cs
+!/src/Textures.cs
+!/tests/
+!/tests/Checks.cs
+!/tests/host.cpp
+!/.github/
+!/.github/ISSUE_TEMPLATE/
+!/.github/ISSUE_TEMPLATE/erro.md
