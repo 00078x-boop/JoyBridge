@@ -9,15 +9,19 @@ using System.Runtime.InteropServices;
 using System.Collections.Generic;
 
 sealed class Detector {
- readonly byte[] marker;
+ readonly byte[] marker,hero;
  public Detector(string directory){
    string signature=Path.Combine(directory,"shadow.rgb");
    if(File.Exists(signature))marker=File.ReadAllBytes(signature);
+   string panel=Path.Combine(directory,"painel.rgb");
+   if(File.Exists(panel))hero=File.ReadAllBytes(panel);
  }
  public static void Reference(string directory,string art,string logo){
     using(var bg=Image.FromFile(art))using(var name=File.Exists(logo)?Image.FromFile(logo):null)
     using(var tile=Cover.Render(bg,name,false,false,"")){
        File.WriteAllBytes(Path.Combine(directory,"shadow.rgb"),Cover.Signature(tile,new Rectangle(Point.Empty,tile.Size)));
+       using(var panel=Cover.Render(bg,name,true,false,""))
+         File.WriteAllBytes(Path.Combine(directory,"painel.rgb"),Cover.Signature(panel,new Rectangle(Point.Empty,panel.Size)));
     }
  }
  public static double Similar(byte[] a,byte[] b){
@@ -52,22 +56,68 @@ sealed class Detector {
     return new[]{area,scaled,wide,tall}.Where(r=>area.Contains(Cover.At(r,128,368,624,82))).Distinct().ToArray();
  }
  public Rectangle View;
- public double Score;
+ public double Score,Panel;
+ public static IEnumerable<Rectangle> Frames(Rectangle area){
+    foreach(var r in Views(area))foreach(int zoom in new[]{100,90,95,105,85,110,80}){
+       int w=(int)Math.Round(r.Width*zoom/100d),h=(int)Math.Round(r.Height*zoom/100d);
+       var view=new Rectangle(r.X+(r.Width-w)/2,r.Y+(r.Height-h)/2,w,h);
+       if(area.Contains(Cover.At(view,116,87,648,362)))yield return view;
+    }
+ }
  public bool Scan(Rectangle area){
-    Score=0;View=Rectangle.Empty;
+    Score=Panel=0;View=Rectangle.Empty;
     if(area.Width<640||area.Height<360)return false;
-    foreach(var r in Views(area)){
-       using(var t=Cover.Capture(Cover.At(r,128,369,202,70))){
-          if(t==null)continue;
-          double s=Similar(marker,Cover.Signature(t,new Rectangle(Point.Empty,t.Size)));
-          if(s>Score&&s>.34){Score=s;View=r;}
+    var views=Frames(area).Distinct().ToArray();
+    if(views.Length==0)return false;
+    var union=views.Select(r=>Cover.At(r,128,369,202,70)).Aggregate(Rectangle.Union);
+    using(var t=Cover.Capture(union)){
+       if(t==null)return false;
+       foreach(var r in views){
+          var crop=Cover.At(r,128,369,202,70);
+          crop.Offset(-union.X,-union.Y);
+          double s=Similar(marker,Cover.Signature(t,crop));
+          if(s>Score&&s>.50){Score=s;View=r;}
+          if(Score>.90)break;
        }
     }
     return !View.IsEmpty;
  }
+ public static int Select(int strip,double score,bool reference){
+    if(!reference)return strip;
+    if(score>=.72)return 1;
+    if(score<.50&&strip>=2)return strip;
+    return 0;
+ }
+ [DllImport("user32.dll")]static extern IntPtr GetDC(IntPtr w);
+ [DllImport("user32.dll")]static extern int ReleaseDC(IntPtr w,IntPtr dc);
+ [DllImport("gdi32.dll")]static extern int SetStretchBltMode(IntPtr dc,int mode);
+ [DllImport("gdi32.dll")]static extern bool StretchBlt(IntPtr dest,int x,int y,int w,int h,IntPtr source,int sx,int sy,int sw,int sh,uint rop);
+ static byte[] PanelSample(Rectangle area){
+    if(!SystemInformation.VirtualScreen.Contains(area))return null;
+    using(var small=new Bitmap(120,100,System.Drawing.Imaging.PixelFormat.Format32bppRgb)){
+       using(var g=Graphics.FromImage(small)){
+          var src=GetDC(IntPtr.Zero);
+          if(src==IntPtr.Zero)return null;
+          try{
+             var dst=g.GetHdc();
+             try{
+                SetStretchBltMode(dst,3);
+                if(!StretchBlt(dst,0,0,small.Width,small.Height,src,area.X,area.Y,area.Width,area.Height,0x00CC0020))return null;
+             }finally{g.ReleaseHdc(dst);}
+          }finally{ReleaseDC(IntPtr.Zero,src);}
+       }
+       return Cover.Signature(small,new Rectangle(Point.Empty,small.Size));
+    }
+ }
  public int Read(){
     if(View.IsEmpty)return 0;
-    using(var strip=Cover.Capture(Cover.At(View,126,444,627,5)))return strip==null?0:Highlight(strip);
+    int key;
+    using(var strip=Cover.Capture(Cover.At(View,126,444,627,5)))key=strip==null?0:Highlight(strip);
+    if(hero==null||hero.Length!=360)return key;
+    var sample=PanelSample(Cover.At(View,116,87,648,280));
+    if(sample==null)return 0;
+    Panel=Similar(hero,sample);
+    return Select(key,Panel,true);
  }
 }
 sealed class LaunchFocus {
@@ -255,7 +305,7 @@ sealed class Session:NativeWindow,IDisposable {
     if(emu!=null){During(fg);return;}
     if(!ready){
        if(m.ReadInt32(4)!=8){if(frame%60==0)m.Write(4,7);return;}
-       ready=true;Note("Auxiliar 0.2.3 conectado à ponte");tray.Text="JoyBridge • pronto";
+       ready=true;Note("Auxiliar 0.2.4 local conectado à ponte");tray.Text="JoyBridge • pronto";
     }
     var pose=Pose.Read(m,Environment.TickCount);
     if(awaitBack>0){
@@ -274,7 +324,7 @@ sealed class Session:NativeWindow,IDisposable {
        m.Write(4,0);if(menu)ShelfPad.Close();menu=armed=false;slot=previous=0;if(!Cover.Near(pose))blocked=false;return;
     }
     if(!menu||frame%6==0){
-       if(!menu&&frame%5!=0)return;
+       if(!menu&&frame%2!=0)return;
        bool ok=detect.Scan(Native.Client(window));
        if(!ok){
           if(++misses>=2){blocked=false;menu=false;slot=0;armed=false;ShelfPad.Close();m.Write(4,0);}
@@ -284,9 +334,8 @@ sealed class Session:NativeWindow,IDisposable {
        if(!menu){menu=true;Note("Menu identificado • "+detect.Score.ToString("F2"));armed=false;}
     }
     int current=detect.Read();
-    if(current!=slot){slot=current;armed=false;if(slot>0)Note("Seleção "+slot);}
-    if(slot>1)blocked=false;
-    bool first=slot==1&&!blocked; m.Write(4,first?2:0);
+    if(current!=slot){slot=current;armed=false;Note("Seleção "+slot+" painel "+detect.Panel.ToString("F2")+" capa "+detect.Score.ToString("F2"));}
+    bool first=slot==1; m.Write(4,slot<=1?2:0);
     int pad=ShelfPad.Read(frame);
     Native.Pad xp;
     if(Native.XInputGetState(0,out xp)==0&&(xp.buttons&4096)!=0)pad|=4;
@@ -296,8 +345,8 @@ sealed class Session:NativeWindow,IDisposable {
        var pt=Cursor.Position;
        if(Cover.Hero(detect.View).Contains(pt)||Cover.Tile(detect.View).Contains(pt))pad|=4;
     }
-    if((pad&4)==0)armed=true;
-    if(first&&armed&&(pad&4)!=0&&(previous&4)==0){armed=false;Launch();}
+    if((pad&4)==0){armed=true;blocked=false;}
+    if(first&&!blocked&&armed&&(pad&4)!=0&&(previous&4)==0){armed=false;Launch();}
     previous=pad;
  }
  public void Dispose(){

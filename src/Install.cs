@@ -68,9 +68,10 @@ static class Install {
        Offline();
        Apply(root,stage,Profile.Home,false);
        File.Copy(Path.Combine(stage,"shadow.rgb"),Path.Combine(Profile.Home,"shadow.rgb"),true);
+       File.Copy(Path.Combine(stage,"painel.rgb"),Path.Combine(Profile.Home,"painel.rgb"),true);
        p.Save();
     }finally{
-       foreach(string n in Names.Select(Path.GetFileName).Concat(new[]{"shadow.rgb"})){
+       foreach(string n in Names.Select(Path.GetFileName).Concat(new[]{"shadow.rgb","painel.rgb"})){
           var f=Path.Combine(stage,n);if(File.Exists(f))File.Delete(f);
        }
        if(!Directory.EnumerateFileSystemEntries(stage).Any())Directory.Delete(stage);

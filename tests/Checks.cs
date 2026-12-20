@@ -26,6 +26,12 @@ static class Checks {
    }
    Check(new LaunchFocus().Check(12000,true,false,true)==LaunchFocus.Step.Expired,"parar após limite");
    Check(LaunchFocus.Other(5,1,2,3)&&!LaunchFocus.Other(1,1,2,3),"respeitar outro app");
+   Check(Detector.Select(2,.95,true)==1,"painel do Shadow em zoom de 90%");
+   Check(Detector.Select(1,.27,true)==0,"faixa azul sozinha não abre o Shadow");
+   Check(Detector.Select(3,.19,true)==3,"terceiro jogo");
+   Check(Detector.Select(2,.33,true)==2,"segundo jogo");
+   Check(Detector.Select(3,.61,true)==0,"transição bloqueada");
+   Check(Detector.Select(1,0,false)==1,"compatibilidade com perfil antigo");
    string home=args[0],root=Path.Combine(home,"Jogo com espaço"),stage=Path.Combine(home,"dist");
    Directory.CreateDirectory(root);Directory.CreateDirectory(stage);
    string card=Path.Combine(root,"meu cartão.ps2");File.WriteAllText(card,"save teste");

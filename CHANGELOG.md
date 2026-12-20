@@ -1,5 +1,13 @@
 # Histórico do JoyBridge
 
+## 0.2.4 experimental · seleção do Shadow
+
+- A TV apareceu menor durante uma gravação. A leitura da faixa abaixo da primeira capa podia divergir do painel selecionado. O auxiliar passou a comparar a miniatura em sete escalas e a conferir a arte grande.
+- Depois de voltar ao GTA, a confirmação da primeira opção volta a funcionar quando o jogador solta o botão. Enquanto a seleção identificada está em transição, o auxiliar tenta bloquear a confirmação nativa.
+- O assistente gera a referência do painel na instalação ou atualização. Se o perfil ainda não tiver essa referência, o auxiliar mantém a leitura anterior.
+- A ponte e o componente de texturas continuam os mesmos. A versão da ponte é 0.2.2.
+- Em um PC com DualSense, o jogador confirmou duas aberturas seguidas do Shadow e o retorno ao GTA pelo controle. O registro também confirmou uma terceira abertura com o emulador visível. O teste local do assistente passou em 147 verificações.
+
 ## 0.2.3 experimental · abertura em tela cheia
 
 - Na 0.2.2, a primeira abertura bem-sucedida foi seguida por relatos de que o GTA continuou por cima. O registro confirmava apenas o foco da janela por meio segundo.
